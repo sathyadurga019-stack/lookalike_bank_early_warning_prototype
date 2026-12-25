@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "BankSec Early Warning — Lookalike Domain Guard",
+  "version": "1.0.0",
+  "description": "Monitors only the visited hostname to warn customers about potentially fake lookalike bank websites and alert the bank cybersecurity dashboard.",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:5000/*",
+    "http://localhost:5000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "BankSec Early Warning",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

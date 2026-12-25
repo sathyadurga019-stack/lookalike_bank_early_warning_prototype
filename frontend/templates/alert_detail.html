@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Alert #{{ alert.id }} — {{ alert.domain }}{% endblock %}
+{% block page_title %}Alert Investigation #{{ alert.id }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('alerts_page') }}" class="btn btn-sm">&larr; Back to Alerts</a>
+{% endblock %}
+
+{% block content %}
+<div id="alert-detail-root" data-alert-id="{{ alert.id }}">
+  {% set can_edit = current_user.role in ['admin', 'analyst'] %}
+
+  <div class="card">
+    <div class="card-header" style="align-items:flex-start;">
+      <div class="risk-score-box">
+        <div class="score-circle {{ alert.risk_level|lower }}">
+          {{ alert.risk_score }}
+        </div>
+        <div>
+          <div class="flex-row mb-2">
+            <span class="badge badge-{{ alert.risk_level|lower }}">{{ alert.risk_level }} Risk</span>
+            <span id="header-status-badge" class="badge badge-status-{{ alert.status|lower|replace(' ', '-') }}">{{ alert.status }}</span>
+            <span class="badge" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);">{{ alert.hit_count }} sighting(s)</span>
+          </div>
+          <h3 class="mono" style="margin:0;font-size:20px;word-break:break-all;">{{ alert.domain }}</h3>
+          <p class="text-secondary" style="margin:4px 0 0;">
+            Potentially impersonating <strong>{{ alert.target_bank }}</strong>
+            {% if alert.matched_official_domain %}(official: <span class="mono">{{ alert.matched_official_domain }}</span>){% endif %}
+          </p>
+        </div>
+      </div>
+
+      {% if can_edit %}
+      <form id="status-form" class="flex-row">
+        <label for="alert-status-select" class="text-secondary" style="font-size:12px;font-weight:600;">Status:</label>
+        <select id="alert-status-select">
+          {% for st in valid_alert_statuses %}
+          <option value="{{ st }}" {% if alert.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Update Status</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="kv-grid">
+      <div class="kv-item">
+        <div class="kv-label">Detection Source</div>
+        <div class="kv-value">{{ alert.source }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Brand Similarity</div>
+        <div class="kv-value">{{ alert.similarity_score }}%</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">First Detected</div>
+        <div class="kv-value" data-iso-time="{{ alert.detected_at }}">{{ alert.detected_at }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Last Seen</div>
+        <div class="kv-value" data-iso-time="{{ alert.last_seen_at }}">{{ alert.last_seen_at }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Customer Notification</div>
+        <div class="kv-value" id="notif-status-summary">{{ alert.customer_notification_status }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Email Alert Status</div>
+        <div class="kv-value">{{ alert.email_alert_status }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="warning-banner-info">
+    <strong>Privacy & Attribution Boundary:</strong>
+    The browser extension reports <strong>only the visited hostname</strong>. This system does <strong>not</strong> know which customer visited the website, and does <strong>not</strong> claim any customer entered credentials or completed a transaction.
+  </div>
+
+  <div class="grid-equal">
+    <div class="card mb-0">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Detection Evidence Breakdown</h3>
+          <p class="card-subtitle">Heuristic similarity is an early-warning indicator, not proof of phishing</p>
+        </div>
+      </div>
+      {% if alert.evidence %}
+        {% for item in alert.evidence %}
+        <div class="evidence-item">
+          <div>
+            <div class="evidence-cat">{{ item.category }}</div>
+            <div class="text-secondary" style="font-size:13px;">{{ item.detail }}</div>
+          </div>
+          <div class="evidence-pts">{% if item.points > 0 %}+{{ item.points }}{% else %}0{% endif %}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted">{{ alert.reason }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card mb-0">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Customer Notification Tracking</h3>
+          <p class="card-subtitle">Record advisory outreach conducted through verified bank channels</p>
+        </div>
+      </div>
+      <form id="notification-form">
+        <div class="form-group">
+          <label class="flex-row" style="cursor:pointer;">
+            <input type="checkbox" id="notif-required" {% if alert.customer_notification_required %}checked{% endif %} {% if not can_edit %}disabled{% endif %}>
+            <span>Customer notification / general advisory required</span>
+          </label>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="notif-status">Notification Status</label>
+            <select id="notif-status" {% if not can_edit %}disabled{% endif %}>
+              {% for ns in valid_notification_statuses %}
+              <option value="{{ ns }}" {% if alert.customer_notification_status == ns %}selected{% endif %}>{{ ns }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="notif-channel">Verified Bank Channel</label>
+            <input type="text" id="notif-channel" value="{{ alert.customer_notification_channel }}" placeholder="e.g. Official SMS / App Push / Email" {% if not can_edit %}disabled{% endif %}>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="notif-notes">Notification Notes</label>
+          <textarea id="notif-notes" placeholder="Document advisory details without claiming specific visitor identity..." {% if not can_edit %}disabled{% endif %}>{{ alert.customer_notification_notes }}</textarea>
+        </div>
+        {% if can_edit %}
+        <button type="submit" class="btn btn-primary btn-sm">Save Notification Status</button>
+        {% else %}
+        <span class="text-muted" style="font-size:12px;">Read-only role ('viewer'). Cannot modify notification records.</span>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Fraud Prevention Workflow (Advisory Checklist)</h3>
+        <p class="card-subtitle">
+          This prototype does <strong>NOT</strong> directly freeze transactions or access customer bank accounts. Actions below track coordination with authorized banking systems.
+        </p>
+      </div>
+    </div>
+    {% for step in workflow_steps %}
+    <div class="workflow-row">
+      <div>
+        <div style="font-weight:600;font-size:13px;">{{ step.action_label }}</div>
+        <div class="text-muted workflow-meta" style="font-size:11px;">
+          Updated by {{ step.updated_by }} • <span data-iso-time="{{ step.updated_at }}">{{ step.updated_at }}</span>
+        </div>
+      </div>
+      <select class="workflow-status-select" {% if not can_edit %}disabled{% endif %}>
+        {% for ws in valid_workflow_statuses %}
+        <option value="{{ ws }}" {% if step.status == ws %}selected{% endif %}>{{ ws }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" class="workflow-remarks-input" value="{{ step.remarks }}" placeholder="Remarks / ticket reference" {% if not can_edit %}disabled{% endif %}>
+      {% if can_edit %}
+      <button type="button" class="btn btn-sm workflow-save-btn" data-step-id="{{ step.id }}">Save</button>
+      {% else %}
+      <span class="text-muted" style="font-size:11px;">Read-only</span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid-equal">
+    <div class="card mb-0">
+      <div class="card-header">
+        <h3 class="card-title">Investigation Notes</h3>
+      </div>
+      {% if can_edit %}
+      <form id="note-form" class="mb-3">
+        <div class="form-group">
+          <textarea id="note-text" placeholder="Record analyst findings, registrar report ID, or verification outcome..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Add Note</button>
+      </form>
+      {% endif %}
+      <div class="timeline" id="notes-list">
+        {% if notes %}
+          {% for n in notes %}
+          <div class="timeline-item">
+            <div class="timeline-meta"><strong>{{ n.author_name }}</strong> • <span data-iso-time="{{ n.created_at }}">{{ n.created_at }}</span></div>
+            <div>{{ n.note }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted empty-notes">No analyst notes added yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-0">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Domain Intelligence (RDAP) & Sightings</h3>
+          <p class="card-subtitle">RDAP is supplemental and does not cover all domains</p>
+        </div>
+        {% if can_edit %}
+        <button type="button" class="btn btn-sm" id="btn-fetch-rdap">Fetch RDAP Metadata</button>
+        {% endif %}
+      </div>
+      <div id="rdap-output" style="padding:10px;border-radius:6px;background:rgba(0,0,0,0.25);border:1px solid var(--border);margin-bottom:16px;max-height:220px;overflow:auto;">
+        {% if alert.rdap %}
+          <pre class="mono" style="margin:0;white-space:pre-wrap;font-size:12px;color:#cbd5e1;">{{ alert.rdap|tojson(indent=2) }}</pre>
+        {% else %}
+          <span class="text-muted" style="font-size:12px;">No RDAP lookup cached yet. Click "Fetch RDAP Metadata" to query.</span>
+        {% endif %}
+      </div>
+
+      <h4 style="margin:0 0 10px;font-size:13px;color:var(--text-secondary);">Recent Event Timeline</h4>
+      <div class="timeline" style="max-height:240px;overflow:auto;">
+        {% for ev in events %}
+        <div class="timeline-item" style="border-left-color:#64748b;">
+          <div class="timeline-meta"><strong>{{ ev.source }}</strong> • <span data-iso-time="{{ ev.recorded_at }}">{{ ev.recorded_at }}</span></div>
+          <div style="font-size:12.5px;">{{ ev.event_note }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/alert_detail.js') }}"></script>
+{% endblock %}

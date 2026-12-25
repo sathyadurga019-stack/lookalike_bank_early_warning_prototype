@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Domain Collector{% endblock %}
+{% block page_title %}Domain Intelligence Collector{% endblock %}
+
+{% block content %}
+{% set can_edit = current_user.role in ['admin', 'analyst'] %}
+
+<div class="warning-banner-info">
+  <strong>Coverage Limitation:</strong> {{ disclaimer }}
+</div>
+
+<div class="grid-equal">
+  <div class="card mb-0">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">1. Sample Demo Dataset (Offline-Ready)</h3>
+        <p class="card-subtitle">Loads safe RFC 2606 (<code>.test</code> / <code>.example</code>) domains from <code>data/sample_domains.json</code></p>
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary" id="btn-run-sample" {% if not can_edit %}disabled{% endif %}>
+      Collect & Analyze Sample Dataset
+    </button>
+    <div id="sample-result" class="text-secondary" style="font-size:12.5px;margin-top:10px;"></div>
+  </div>
+
+  <div class="card mb-0">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">2. Certificate Transparency Logs (crt.sh)</h3>
+        <p class="card-subtitle">Query public CT logs for newly observed certificates matching a brand keyword</p>
+      </div>
+    </div>
+    <form id="ct-form" class="flex-row">
+      <input type="text" id="ct-keyword" placeholder="e.g. sbi, hdfc, icici, axis" required style="flex:1;min-width:150px;">
+      <input type="number" id="ct-limit" value="15" min="1" max="50" style="width:78px;" title="Max domains">
+      <button type="submit" class="btn btn-primary" {% if not can_edit %}disabled{% endif %}>Query crt.sh</button>
+    </form>
+    <div id="ct-result" class="text-secondary" style="font-size:12.5px;margin-top:10px;"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">3. Single-Domain RDAP Lookup</h3>
+      <p class="card-subtitle">Inspect public registration events, nameservers, and status via <code>rdap.org</code></p>
+    </div>
+  </div>
+  <form id="rdap-form" class="flex-row">
+    <input type="text" id="rdap-domain" placeholder="e.g. sbi.co.in or onlinesbi-secure-login.test" required style="flex:1;min-width:240px;">
+    <button type="submit" class="btn" {% if not can_edit %}disabled{% endif %}>Lookup RDAP</button>
+  </form>
+  <div id="rdap-result" style="margin-top:12px;"></div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Collected Candidate Domains ({{ collected|length }})</h3>
+      <p class="card-subtitle">Promote suspicious findings directly into the Alert Queue for investigation</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Candidate Domain</th>
+          <th>Source</th>
+          <th>Suspected Bank</th>
+          <th>Risk Score</th>
+          <th>Observed At</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if collected %}
+          {% for c in collected %}
+          <tr>
+            <td class="domain-cell">{{ c.domain }}</td>
+            <td class="text-secondary" style="font-size:12px;">{{ c.source }}</td>
+            <td>{{ c.suspected_bank }}</td>
+            <td><span class="badge badge-{{ c.risk_level|lower }}">{{ c.risk_level }} • {{ c.risk_score }}/100</span></td>
+            <td class="text-muted" style="white-space:nowrap;" data-iso-time="{{ c.observed_at }}">{{ c.observed_at }}</td>
+            <td>
+              {% if c.promoted_alert_id %}
+                <a class="btn btn-sm" href="{{ url_for('alert_detail_page', alert_id=c.promoted_alert_id) }}">View Alert #{{ c.promoted_alert_id }}</a>
+              {% elif c.is_suspicious and can_edit %}
+                <button type="button" class="btn btn-sm btn-primary btn-promote" data-id="{{ c.id }}">Create Alert</button>
+              {% elif c.is_suspicious %}
+                <span class="text-muted" style="font-size:12px;">Suspicious</span>
+              {% else %}
+                <span class="text-muted" style="font-size:12px;">Benign / Low</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="6" class="empty-cell">No domains collected yet. Click "Collect &amp; Analyze Sample Dataset" to populate.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const { apiFetch, escapeHtml, showToast } = window.BankSec;
+
+  const sampleBtn = document.getElementById("btn-run-sample");
+  if (sampleBtn) {
+    sampleBtn.addEventListener("click", async () => {
+      sampleBtn.disabled = true;
+      try {
+        const res = await apiFetch("/api/collector/sample", { method: "POST" });
+        document.getElementById("sample-result").textContent =
+          `Analyzed ${res.count} domains (${res.suspicious_count} suspicious). Reloading...`;
+        showToast(`Loaded ${res.count} sample domains.`, "success");
+        setTimeout(() => window.location.reload(), 800);
+      } catch (err) {
+        showToast(err.message, "error");
+        sampleBtn.disabled = false;
+      }
+    });
+  }
+
+  const ctForm = document.getElementById("ct-form");
+  if (ctForm) {
+    ctForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = ctForm.querySelector("button[type='submit']");
+      const resultEl = document.getElementById("ct-result");
+      btn.disabled = true;
+      resultEl.textContent = "Querying crt.sh Certificate Transparency logs...";
+      try {
+        const res = await apiFetch("/api/collector/ct", {
+          method: "POST",
+          body: {
+            keyword: document.getElementById("ct-keyword").value.trim(),
+            limit: Number(document.getElementById("ct-limit").value || 15),
+          },
+        });
+        resultEl.textContent = `Collected ${res.count} unique domain(s) (${res.suspicious_count} suspicious). Reloading...`;
+        showToast(`CT lookup complete (${res.count} domains).`, "success");
+        setTimeout(() => window.location.reload(), 900);
+      } catch (err) {
+        resultEl.textContent = err.message;
+        showToast(err.message, "alert");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  const rdapForm = document.getElementById("rdap-form");
+  if (rdapForm) {
+    rdapForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const out = document.getElementById("rdap-result");
+      out.innerHTML = '<span class="text-muted">Looking up RDAP record...</span>';
+      try {
+        const res = await apiFetch("/api/collector/rdap", {
+          method: "POST",
+          body: { domain: document.getElementById("rdap-domain").value.trim() },
+        });
+        out.innerHTML = `<pre class="mono" style="margin:0;padding:12px;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:6px;white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto;">${escapeHtml(JSON.stringify(res, null, 2))}</pre>`;
+      } catch (err) {
+        out.innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
+      }
+    });
+  }
+
+  document.querySelectorAll(".btn-promote").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const res = await apiFetch(`/api/collector/${btn.dataset.id}/promote`, { method: "POST" });
+        showToast(`Alert #${res.alert.id} created for ${res.alert.domain}.`, "success");
+        setTimeout(() => window.location.reload(), 600);
+      } catch (err) {
+        showToast(err.message, "error");
+        btn.disabled = false;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

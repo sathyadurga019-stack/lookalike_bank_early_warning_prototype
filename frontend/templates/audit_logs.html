@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs & Users{% endblock %}
+{% block page_title %}Security Audit Logs & Authorized Users{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Authorized Team Accounts (RBAC)</h3>
+      <p class="card-subtitle">No public registration is permitted. Passwords are stored exclusively as salted hashes.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Last Login</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="mono">{{ u.username }}</td>
+          <td>{{ u.full_name }}</td>
+          <td class="text-secondary">{{ u.email }}</td>
+          <td><span class="badge badge-status-new">{{ u.role }}</span></td>
+          <td><span class="badge {{ 'badge-low' if u.is_active else 'badge-high' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
+          <td class="text-muted" data-iso-time="{{ u.last_login_at or '' }}">{{ u.last_login_at or 'Never' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Recent Security Audit Events ({{ logs|length }})</h3>
+      <p class="card-subtitle">Tracks logins, role-protected changes, official domain updates, and alert investigations</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="text-muted" style="white-space:nowrap;" data-iso-time="{{ log.created_at }}">{{ log.created_at }}</td>
+          <td class="mono">{{ log.username }}</td>
+          <td><span class="badge" style="background:rgba(255,255,255,0.06);border:1px solid var(--border);">{{ log.action }}</span></td>
+          <td class="mono text-secondary">{{ log.target or '—' }}</td>
+          <td class="text-secondary">{{ log.details or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No audit records yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

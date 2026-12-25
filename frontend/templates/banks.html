@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Official Bank Domains{% endblock %}
+{% block page_title %}Genuine Bank Domain Database{% endblock %}
+
+{% block content %}
+{% set is_admin = current_user.role == 'admin' %}
+
+{% if is_admin %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Add New Verified Bank</h3>
+      <p class="card-subtitle">Administrator only — domains listed here are treated as genuine and excluded from phishing warnings</p>
+    </div>
+  </div>
+  <form id="add-bank-form">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="bank-name">Bank Name</label>
+        <input id="bank-name" type="text" required placeholder="e.g. Kotak Mahindra Bank">
+      </div>
+      <div class="form-group">
+        <label for="bank-code">Short Code</label>
+        <input id="bank-code" type="text" required placeholder="e.g. KOTAK">
+      </div>
+      <div class="form-group">
+        <label for="bank-domain">Primary Official Domain</label>
+        <input id="bank-domain" type="text" placeholder="e.g. kotak.com">
+      </div>
+      <div class="form-group">
+        <label for="bank-email">Security Team Email</label>
+        <input id="bank-email" type="email" placeholder="soc@examplebank.local">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Add Bank</button>
+  </form>
+</div>
+{% else %}
+<div class="warning-banner-info">
+  Only users with the <strong>admin</strong> role can add, update, or remove verified official bank domains.
+</div>
+{% endif %}
+
+{% for b in banks %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">{{ b.name }} <span class="badge badge-low" style="margin-left:6px;">{{ b.short_code }}</span></h3>
+      <p class="card-subtitle">{{ b.website_note or 'Verified bank institution' }} {% if b.security_email %}• Security Contact: <span class="mono">{{ b.security_email }}</span>{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="table-wrap mb-3">
+    <table>
+      <thead>
+        <tr>
+          <th>Official Domain</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Notes</th>
+          {% if is_admin %}<th>Manage</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in b.domains %}
+        <tr>
+          <td class="domain-cell">{{ d.domain }}</td>
+          <td>{{ 'Primary' if d.is_primary else 'Subdomain / Portal' }}</td>
+          <td><span class="badge {{ 'badge-low' if d.verified else 'badge-medium' }}">{{ 'Verified' if d.verified else 'Paused' }}</span></td>
+          <td class="text-secondary">{{ d.notes or '—' }}</td>
+          {% if is_admin %}
+          <td>
+            <div class="flex-row">
+              <button type="button" class="btn btn-sm btn-edit-domain" data-id="{{ d.id }}" data-domain="{{ d.domain }}" data-notes="{{ d.notes or '' }}" data-verified="{{ d.verified }}">Edit</button>
+              <button type="button" class="btn btn-sm btn-danger btn-del-domain" data-id="{{ d.id }}" data-domain="{{ d.domain }}">Remove</button>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-cell">No domains configured for this bank.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_admin %}
+  <form class="add-domain-form flex-row" data-bank-id="{{ b.id }}">
+    <input type="text" name="domain" required placeholder="Add verified domain for {{ b.name }} (e.g. corporate.{{ b.domains[0].domain if b.domains else 'bank.com' }})" style="flex:1;min-width:240px;">
+    <input type="text" name="notes" placeholder="Optional note" style="min-width:180px;">
+    <button type="submit" class="btn btn-sm btn-primary">+ Add Domain</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const { apiFetch, showToast } = window.BankSec;
+
+  const bankForm = document.getElementById("add-bank-form");
+  if (bankForm) {
+    bankForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/banks", {
+          method: "POST",
+          body: {
+            name: document.getElementById("bank-name").value.trim(),
+            short_code: document.getElementById("bank-code").value.trim(),
+            domain: document.getElementById("bank-domain").value.trim(),
+            security_email: document.getElementById("bank-email").value.trim(),
+          },
+        });
+        showToast("Bank added successfully.", "success");
+        setTimeout(() => window.location.reload(), 600);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
+
+  document.querySelectorAll(".add-domain-form").forEach((form) => {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const bankId = form.dataset.bankId;
+      const domain = form.elements.domain.value.trim();
+      const notes = form.elements.notes.value.trim();
+      try {
+        await apiFetch(`/api/banks/${bankId}/domains`, {
+          method: "POST",
+          body: { domain, notes },
+        });
+        showToast(`Added official domain ${domain}.`, "success");
+        setTimeout(() => window.location.reload(), 600);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-edit-domain").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const updated = window.prompt("Update official domain hostname:", btn.dataset.domain);
+      if (updated === null) return;
+      const notes = window.prompt("Update notes (optional):", btn.dataset.notes || "");
+      if (notes === null) return;
+      try {
+        await apiFetch(`/api/official-domains/${btn.dataset.id}`, {
+          method: "PUT",
+          body: { domain: updated.trim(), notes: notes.trim(), verified: btn.dataset.verified === "1" },
+        });
+        showToast("Official domain updated.", "success");
+        setTimeout(() => window.location.reload(), 600);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-del-domain").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!window.confirm(`Remove verified domain '${btn.dataset.domain}'?`)) return;
+      try {
+        await apiFetch(`/api/official-domains/${btn.dataset.id}`, { method: "DELETE" });
+        showToast("Official domain removed.", "success");
+        setTimeout(() => window.location.reload(), 500);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Bank Lookalike Website Warning (Prototype)",
+  "version": "1.0.0",
+  "description": "Checks visited domains against a local early-warning backend.",
+  "permissions": [],
+  "host_permissions": ["http://127.0.0.1:5000/*", "https://*/*", "http://*/*"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

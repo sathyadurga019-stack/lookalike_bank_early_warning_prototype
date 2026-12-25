@@ -1,0 +1,62 @@
+[
+  {
+    "domain": "onlinesbi-secure-login.test",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Hyphenated lookalike combining official SBI prefix with login keywords"
+  },
+  {
+    "domain": "sb1-kyc-update.example",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Digit-for-letter homoglyph (1 -> i) with KYC update keyword"
+  },
+  {
+    "domain": "hdfcbank-verify-account.test",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "HDFC Bank brand impersonation with account verification words"
+  },
+  {
+    "domain": "hdfcbnk-netbanking.example",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Dropped-character typosquat targeting HDFC Bank"
+  },
+  {
+    "domain": "icicibank.secure-alert-center.test",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Official brand placed in subdomain under unrelated parent domain"
+  },
+  {
+    "domain": "ic1c1bank-login.example",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Character substitution (1 -> i) targeting ICICI Bank"
+  },
+  {
+    "domain": "axisbank-otp-confirm.test",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Hyphenated phishing pattern referencing Axis Bank and OTP"
+  },
+  {
+    "domain": "axlsbank-support.example",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Visual lookalike (l -> i) targeting Axis Bank"
+  },
+  {
+    "domain": "sbi-rewards-portal.example",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Medium-risk brand keyword + rewards portal lure"
+  },
+  {
+    "domain": "axis-card-info.test",
+    "source": "Sample Dataset (CT-style demo)",
+    "note": "Medium-risk brand token with card keyword"
+  },
+  {
+    "domain": "community-library-portal.example",
+    "source": "Sample Dataset (Benign control)",
+    "note": "Benign unrelated domain for false-positive testing"
+  },
+  {
+    "domain": "university-student-hub.test",
+    "source": "Sample Dataset (Benign control)",
+    "note": "Benign unrelated domain for false-positive testing"
+  }
+]

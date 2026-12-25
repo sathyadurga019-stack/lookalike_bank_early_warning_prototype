@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bank Domain Early Warning - Admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>Bank Domain Early Warning System</h1>
+    <p class="note">Prototype dashboard. Alerts show suspicious domain visits reported by the extension.</p>
+    <button id="refresh">Refresh alerts</button>
+    <div id="message" role="status"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Detected at</th><th>Domain</th><th>Possible target bank</th>
+          <th>Risk</th><th>Reason</th><th>Status</th><th>Update</th>
+        </tr></thead>
+        <tbody id="alerts"><tr><td colspan="7">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+  <script>
+    const api = async (url, options={}) => {
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error("Request failed: " + response.status);
+      return response.json();
+    };
+    async function loadAlerts() {
+      const tbody = document.getElementById("alerts");
+      try {
+        const rows = await api("/api/alerts");
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7">No suspicious-domain alerts yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = "";
+        for (const row of rows) {
+          const tr = document.createElement("tr");
+          const values = [row.detected_at, row.domain, row.bank,
+                          `${row.risk_level} (${row.risk_score}/100)`,
+                          row.reason, row.status];
+          for (const value of values) {
+            const td = document.createElement("td");
+            td.textContent = value;
+            tr.appendChild(td);
+          }
+          const action = document.createElement("td");
+          const select = document.createElement("select");
+          ["New", "Under Investigation", "Customer Contacted", "Resolved", "False Positive"].forEach(s => {
+            const option = document.createElement("option");
+            option.value = s; option.textContent = s;
+            if (s === row.status) option.selected = true;
+            select.appendChild(option);
+          });
+          const save = document.createElement("button");
+          save.textContent = "Save";
+          save.onclick = async () => {
+            try {
+              await api(`/api/alerts/${row.id}/status`, {
+                method: "POST", headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({status: select.value})
+              });
+              document.getElementById("message").textContent = "Alert status updated.";
+            } catch(e) { document.getElementById("message").textContent = e.message; }
+          };
+          action.append(select, save);
+          tr.appendChild(action);
+          tbody.appendChild(tr);
+        }
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`;
+      }
+    }
+    document.getElementById("refresh").addEventListener("click", loadAlerts);
+    loadAlerts();
+    setInterval(loadAlerts, 10000);
+  </script>
+</body>
+</html>

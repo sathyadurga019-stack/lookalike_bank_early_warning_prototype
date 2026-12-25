@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login — Early Warning System for Lookalike Bank Domains</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="brand-shield" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <h1>BankSec Early Warning</h1>
+      <p>Authorized Cybersecurity Team Portal<br>No public registration is enabled.</p>
+    </div>
+
+    {% if error %}
+    <div class="error-box" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autofocus placeholder="Enter administrator username">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required placeholder="Enter password">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;padding:10px;">
+        Sign In Securely
+      </button>
+    </form>
+
+    <div class="demo-creds">
+      <strong>Initial College Demo Setup</strong> (change via <code>.env</code>):<br>
+      <div style="margin-top:6px;" class="mono">
+        Admin: <strong>admin</strong> / Admin@BankSec2026!<br>
+        Analyst: <strong>analyst</strong> / Analyst@BankSec2026!<br>
+        Auditor: <strong>viewer</strong> / Viewer@BankSec2026!
+      </div>
+      <div style="margin-top:6px;font-size:11px;color:var(--text-muted);">
+        Passwords are hashed in SQLite using Werkzeug scrypt/PBKDF2 with session-based RBAC.
+      </div>
+    </div>
+  </div>
+</body>
+</html>

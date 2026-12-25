@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>BankSec Early Warning</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 16px;
+      background: #0b1120;
+      color: #eef2ff;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #20304f;
+    }
+    .shield {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 15px;
+    }
+    h1 { margin: 0; font-size: 14px; font-weight: 700; }
+    .sub { font-size: 11px; color: #94a3b8; }
+    .card {
+      background: #111c33;
+      border: 1px solid #20304f;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .label {
+      font-size: 10.5px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+    .domain {
+      font-family: Consolas, Menlo, monospace;
+      font-weight: 700;
+      margin-top: 3px;
+      word-break: break-all;
+      font-size: 13px;
+    }
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .high { background: rgba(239,68,68,.18); color: #f87171; border: 1px solid rgba(239,68,68,.4); }
+    .medium { background: rgba(245,158,11,.18); color: #fbbf24; border: 1px solid rgba(245,158,11,.4); }
+    .low { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.4); }
+    .offline { background: rgba(100,116,139,.2); color: #cbd5e1; border: 1px solid rgba(100,116,139,.4); }
+    .reason { margin-top: 8px; font-size: 12px; color: #cbd5e1; }
+    .privacy {
+      font-size: 11px;
+      color: #94a3b8;
+      background: rgba(56,189,248,.07);
+      border: 1px solid rgba(56,189,248,.22);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 8px; }
+    input {
+      width: 100%;
+      background: #0a1020;
+      border: 1px solid #2d426b;
+      color: #eef2ff;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    button, a.btn {
+      flex: 1;
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #2d426b;
+      background: #172540;
+      color: #eef2ff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    .settings-toggle { font-size: 11px; color: #38bdf8; cursor: pointer; background: none; border: none; padding: 0; margin-top: 8px; text-align: left; }
+    .hidden { display: none; }
+    #save-msg { font-size: 11px; color: #34d399; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="shield">B</div>
+    <div>
+      <h1>BankSec Early Warning</h1>
+      <div class="sub">Lookalike Bank Domain Guard (MV3)</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Current Website Hostname</div>
+    <div class="domain" id="current-domain">Checking...</div>
+    <div id="status-badge" class="badge offline">Inspecting</div>
+    <div class="reason" id="status-reason">Waiting for backend analysis...</div>
+  </div>
+
+  <div class="privacy">
+    <strong>Privacy Mode:</strong> Only the website hostname is sent to your configured local backend. Passwords, OTPs, cookies, and forms are never read.
+  </div>
+
+  <div class="row">
+    <button id="btn-recheck" class="primary" type="button">Re-check Domain</button>
+    <a id="dashboard-link" class="btn" href="http://127.0.0.1:5000" target="_blank" rel="noopener">Open Dashboard</a>
+  </div>
+
+  <button type="button" class="settings-toggle" id="toggle-settings">&#9881; Backend Settings</button>
+  <div id="settings-panel" class="card hidden" style="margin-top:8px;margin-bottom:0;">
+    <div class="label">Flask Backend URL</div>
+    <input id="backend-url" type="text" placeholder="http://127.0.0.1:5000">
+    <button id="btn-save-url" type="button" style="width:100%;margin-top:8px;">Save Backend URL</button>
+    <div id="save-msg"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

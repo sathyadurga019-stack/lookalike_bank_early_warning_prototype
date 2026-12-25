@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Detection Test Lab{% endblock %}
+{% block page_title %}Extension & Detection Test Lab{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Safe Browser Extension Simulator</h3>
+      <p class="card-subtitle">
+        Simulates the exact hostname-only <code>POST /api/check</code> request sent by the Manifest V3 browser extension—without visiting any real phishing websites.
+      </p>
+    </div>
+  </div>
+
+  <form id="sim-form" class="flex-row mb-3">
+    <input type="text" id="sim-domain" placeholder="Enter hostname or URL (path/query will be discarded)" required style="flex:1;min-width:260px;">
+    <button type="submit" class="btn btn-primary">Simulate Visit Check</button>
+  </form>
+
+  <div class="flex-row mb-2">
+    <span class="text-muted" style="font-size:12px;">Quick presets:</span>
+    <button type="button" class="btn btn-sm sim-preset" data-domain="sbi.co.in">sbi.co.in (Official)</button>
+    <button type="button" class="btn btn-sm sim-preset" data-domain="netbanking.hdfcbank.com">netbanking.hdfcbank.com (Official)</button>
+    <button type="button" class="btn btn-sm sim-preset" data-domain="onlinesbi-secure-login.test">onlinesbi-secure-login.test (High)</button>
+    <button type="button" class="btn btn-sm sim-preset" data-domain="ic1c1bank-verify-otp.example">ic1c1bank-verify-otp.example (High)</button>
+    <button type="button" class="btn btn-sm sim-preset" data-domain="sbi-rewards-portal.example">sbi-rewards-portal.example (Medium)</button>
+    <button type="button" class="btn btn-sm sim-preset" data-domain="https://hdfcbank-kyc-update.test/login?otp=12345">Full URL Privacy Strip Test</button>
+  </div>
+
+  <div id="sim-output"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const { escapeHtml, riskBadgeClass, showToast } = window.BankSec;
+
+  async function runSimulation(rawInput) {
+    const out = document.getElementById("sim-output");
+    out.innerHTML = '<span class="text-muted">Checking hostname against backend...</span>';
+    try {
+      const resp = await fetch("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hostname: rawInput, source: "Demo Simulator" }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.reason || data.error || "Invalid domain");
+
+      let previewHtml = "";
+      if (data.suspicious) {
+        previewHtml = `
+          <div class="ext-warning-preview" role="alert">
+            <h3>&#9888;&#65039; SECURITY WARNING! (Simulated Extension Banner)</h3>
+            <p>This website (<strong>${escapeHtml(data.domain)}</strong>) may be impersonating an official bank website (<strong>${escapeHtml(data.bank)}</strong>).</p>
+            <p>Do not enter your banking credentials, passwords, or OTPs.</p>
+            <p>Please verify the official bank website${data.matched_official_domain ? ` (<span class="mono">${escapeHtml(data.matched_official_domain)}</span>)` : ""} before continuing.</p>
+          </div>`;
+      } else {
+        previewHtml = `
+          <div style="margin-top:12px;padding:12px 15px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;">
+            <strong>No Warning Triggered:</strong> ${data.is_official ? "Matches a verified official bank domain." : "Below suspicious threshold."} Legitimate websites are never blocked.
+          </div>`;
+      }
+
+      const evidenceHtml = (data.evidence || [])
+        .map(
+          (ev) => `
+          <div class="evidence-item">
+            <div>
+              <div class="evidence-cat">${escapeHtml(ev.category)}</div>
+              <div class="text-secondary" style="font-size:12.5px;">${escapeHtml(ev.detail)}</div>
+            </div>
+            <div class="evidence-pts">${ev.points > 0 ? `+${ev.points}` : "0"}</div>
+          </div>`
+        )
+        .join("");
+
+      out.innerHTML = `
+        <div style="margin-top:14px;padding:16px;border-radius:8px;background:rgba(0,0,0,0.22);border:1px solid var(--border-strong);">
+          <div class="flex-row" style="justify-content:space-between;margin-bottom:10px;">
+            <div>
+              <div class="text-muted" style="font-size:11px;text-transform:uppercase;">Normalized Hostname Sent/Stored</div>
+              <div class="mono" style="font-size:16px;font-weight:700;">${escapeHtml(data.domain)}</div>
+            </div>
+            <span class="${riskBadgeClass(data.risk_level)}" style="font-size:13px;padding:5px 12px;">
+              ${escapeHtml(data.risk_level)} Risk • ${data.risk_score}/100
+            </span>
+          </div>
+          <div class="text-secondary" style="font-size:13px;">
+            <strong>Suspected Bank:</strong> ${escapeHtml(data.bank)} |
+            <strong>Similarity:</strong> ${data.similarity_score}% |
+            <strong>Alert Saved in SQLite:</strong> ${data.alert_recorded ? `Yes (<a href="/alerts/${data.alert_id}">Open Alert #${data.alert_id}</a>)` : "No"}
+          </div>
+          ${previewHtml}
+          ${evidenceHtml ? `<div style="margin-top:14px;"><h4 style="margin:0 0 8px;font-size:12px;color:var(--text-secondary);text-transform:uppercase;">Scoring Evidence</h4>${evidenceHtml}</div>` : ""}
+        </div>`;
+
+      if (data.alert_recorded) {
+        showToast(`Alert #${data.alert_id} recorded for ${data.domain}.`, "alert");
+      }
+    } catch (err) {
+      out.innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById("sim-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runSimulation(document.getElementById("sim-domain").value.trim());
+  });
+
+  document.querySelectorAll(".sim-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("sim-domain").value = btn.dataset.domain;
+      runSimulation(btn.dataset.domain);
+    });
+  });
+})();
+</script>
+{% endblock %}
